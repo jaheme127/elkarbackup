@@ -11,21 +11,17 @@ parameters:
     mailer_user: '%env(SYMFONY__MAILER__USER)%'
     mailer_password: '%env(SYMFONY__MAILER__PASSWORD)%'
     mailer_from: '%env(SYMFONY__MAILER__FROM)%'
-    mailer_authmode: '%env(SYMFONY__MAILER__AUTHMODE)%'
-    mailer_port: '%env(SYMFONY__MAILER__PORT)%'
-    mailer_encryption: '%env(SYMFONY__MAILER__ENCRYPTION)%'
-    locale: en
+    mailer_port: '%env(nullable:SYMFONY__MAILER__PORT)%'
+    mailer_encryption: '%env(nullable:SYMFONY__MAILER__ENCRYPTION)%'
+    mailer_authmode: '%env(nullable:SYMFONY__MAILER__AUTHMODE)%'
     secret: '%env(SYMFONY__EB__SECRET)%'
     upload_dir: '%env(SYMFONY__EB__UPLOAD__DIR)%'
     backup_dir: '%env(SYMFONY__EB__BACKUP__DIR)%'
     public_key: '%env(SYMFONY__EB__PUBLIC__KEY)%'
-    max_log_age: P1Y
     tmp_dir: '%env(SYMFONY__EB__TMP__DIR)%'
-    rsnapshot: /usr/bin/rsnapshot
-    warning_load_level: 0.8
-    pagination_lines_per_page: 20
+    rsnapshot: /usr/local/bin/rsnapshot
     url_prefix: '%env(SYMFONY__EB__URL__PREFIX)%'
-    disable_background: false
     home: /app/elkarbackup
     max_parallel_jobs: '%env(SYMFONY__EB__MAX__PARALLEL__JOBS)%'
     post_on_pre_fail: '%env(SYMFONY__EB__POST__ON__PRE__FAIL)%'
+    diskUsage_enabled: '%env(SYMFONY__EB__DISK_USAGE_ENABLED)%'

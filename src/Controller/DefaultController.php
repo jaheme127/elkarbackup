@@ -32,6 +32,7 @@ use App\Lib\Globals;
 use App\Service\ClientService;
 use App\Service\JobService;
 use App\Service\LoggerService;
+use App\Service\RsnapshotConfigService;
 use App\Service\RouterService;
 use App\Service\TranslatorService;
 use Knp\Component\Pager\PaginatorInterface;
@@ -70,7 +71,7 @@ use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\GetSetMethodNormalizer;
-use Symfony\Component\Translation\TranslatorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\HttpKernel\CacheClearer\ChainCacheClearer;
 
 class DefaultController extends AbstractController
@@ -160,7 +161,13 @@ class DefaultController extends AbstractController
      */
     public function aboutAction(Request $request)
     {
-        return $this->render('default/about.html.twig');
+        $httpServer = isset($_SERVER['SERVER_SOFTWARE']) ? $_SERVER['SERVER_SOFTWARE'] : 'Unknown';
+        return $this->render('default/about.html.twig', [
+            'version' => $this->getParameter('app.version'),
+            'hostname' => gethostname(),
+            'php_version' => phpversion(),
+            'http_server' => $httpServer
+        ]);
     }
 
     /**
@@ -318,7 +325,8 @@ class DefaultController extends AbstractController
                 'error' => $error,
                 'supportedLocales' => $localesWithNames,
                 'disable_background' => $disable_background,
-                'alert' => $alert
+                'alert' => $alert,
+                'version' => $this->getParameter('app.version')
             )
         );
     }
@@ -355,10 +363,12 @@ class DefaultController extends AbstractController
             array('%clientid%' => $id),
             array('link' => $this->router->generateClientRoute($id))
         );
-        
         return $this->render(
             'default/client.html.twig',
-            array('form' => $form->createView())
+            array(
+                'form' => $form->createView(),
+                'duEnabled' => filter_var($this->getParameter('diskUsage_enabled'), FILTER_VALIDATE_BOOLEAN)
+            )
         );
     }
 
@@ -480,7 +490,10 @@ class DefaultController extends AbstractController
         
         return $this->render(
             'default/job.html.twig',
-            array('form' => $form->createView())
+            array(
+                'form' => $form->createView(),
+                'duEnabled' => filter_var($this->getParameter('diskUsage_enabled'), FILTER_VALIDATE_BOOLEAN)
+            )
         );
     }
     
@@ -729,7 +742,7 @@ class DefaultController extends AbstractController
     /**
      * @Route("/client/{idClient}/job/{idJob}/config", requirements={"idClient" = "\d+", "idJob" = "\d+"}, name="showJobConfig", methods={"GET"})
      */
-    public function showJobConfigAction(Request $request, $idClient, $idJob)
+    public function showJobConfigAction(Request $request, RsnapshotConfigService $configService, $idClient, $idJob)
     {
         $t = $this->translator;        
         $repository = $this->getDoctrine()->getRepository('App:Job');
@@ -744,34 +757,7 @@ class DefaultController extends AbstractController
                 . $idClient . " " . $idJob
             );
         }
-        $backupDir = $job->getBackupLocation()->getEffectiveDir();
-        $client = $job->getClient();
-        $logDir = $this->container->get('kernel')->getLogDir();
-        $tmpDir = $this->tmp_dir;
-        $sshArgs = $client->getSshArgs();
-        $rsyncShortArgs = $client->getRsyncShortArgs();
-        $rsyncLongArgs = $client->getRsyncLongArgs();
-        $url = $job->getUrl();
         $idJob = $job->getId();
-        $policy = $job->getPolicy();
-        $retains = $policy->getRetains();
-        $includes = array();
-        $include = $job->getInclude();
-        if ($include) {
-            $includes = explode("\n", $include);
-            foreach ($includes as &$theInclude) {
-                $theInclude = str_replace('\ ', '?', trim($theInclude));
-            }
-        }
-        $excludes = array();
-        $exclude = $job->getExclude();
-        if ($exclude) {
-            $excludes = explode("\n", $exclude);
-            foreach ($excludes as &$theExclude) {
-                $theExclude = str_replace('\ ', '?', trim($theExclude));
-            }
-        }
-        $syncFirst = $policy->getSyncFirst();
         $response = new Response();
         $response->headers->set('Content-Type', 'text/plain');
         $this->logger->info(
@@ -779,35 +765,13 @@ class DefaultController extends AbstractController
             array('%clientid%' => $idClient,'%jobid%' => $idJob),
             array('link' => $this->router->generateJobRoute($idJob, $idClient))
         );
-        $preCommand = '';
-        $postCommand = '';
-        foreach ($job->getPreScripts() as $script) {
-            $preCommand = $preCommand . "\n" . sprintf('/usr/bin/env ELKARBACKUP_LEVEL="JOB" ELKARBACKUP_EVENT="PRE" ELKARBACKUP_URL="%s" ELKARBACKUP_ID="%s" ELKARBACKUP_PATH="%s" ELKARBACKUP_STATUS="%s" sudo "%s" 2>&1', $url, $idJob, $job->getSnapshotRoot(), 0, $script->getScriptPath());
-        }
-        foreach ($job->getPostScripts() as $script) {
-            $postCommand = $postCommand . "\n" . sprintf('/usr/bin/env ELKARBACKUP_LEVEL="JOB" ELKARBACKUP_EVENT="POST" ELKARBACKUP_URL="%s" ELKARBACKUP_ID="%s" ELKARBACKUP_PATH="%s" ELKARBACKUP_STATUS="%s" sudo "%s" 2>&1', $url, $idJob, $job->getSnapshotRoot(), 0, $script->getScriptPath());
-        }
-        
+
         return $this->render(
             'default/rsnapshotconfig.txt.twig',
-            array(
-                'cmdPreExec' => $preCommand,
-                'cmdPostExec' => $postCommand,
-                'excludes' => $excludes,
-                'idClient' => sprintf('%04d', $idClient),
-                'idJob' => sprintf('%04d', $idJob),
-                'includes' => $includes,
-                'backupDir' => $backupDir,
-                'retains' => $retains,
-                'tmp' => $tmpDir,
-                'snapshotRoot' => $job->getSnapshotRoot(),
-                'syncFirst' => $syncFirst,
-                'url' => $url,
-                'useLocalPermissions' => $job->getUseLocalPermissions(),
-                'sshArgs' => $sshArgs,
-                'rsyncShortArgs' => $rsyncShortArgs,
-                'rsyncLongArgs' => $rsyncLongArgs,
-                'logDir' => $logDir
+            $configService->getTemplateParameters(
+                $job,
+                $this->getParameter('tmp_dir'),
+                $this->kernel->getLogDir()
             ),
             $response
         );
@@ -994,6 +958,7 @@ class DefaultController extends AbstractController
                         );
                     }
                     array_push($dirContent, $content);
+                    $this->sortBackupDirContent($dirContent);
                     $this->logger->debug(
                         'View backup directory %clientid%, %jobid% %path%',
                         array('%clientid%' => $idClient,'%jobid%' => $idJob, '%idBackupLocation%' => $idBackupLocation, '%path%' => $path),
@@ -1066,6 +1031,7 @@ class DefaultController extends AbstractController
                 )))
             );
             
+            $this->sortBackupDirContent($dirContent);
             $params = array(
                 'dirContent' => $dirContent,
                 'job' => $job,
@@ -1284,7 +1250,8 @@ class DefaultController extends AbstractController
             0,
             PHP_ROUND_HALF_UP
         );
-        
+        $fsDiskUsageEnabled = filter_var($this->getParameter('diskUsage_enabled'), FILTER_VALIDATE_BOOLEAN);
+
         $repository = $this->getDoctrine()->getRepository('App:Client');
         $query = $repository->createQueryBuilder('c')->addOrderBy('c.id', 'ASC');
         
@@ -1318,7 +1285,11 @@ class DefaultController extends AbstractController
         
         return $this->render(
             'default/clients.html.twig',
-            array('pagination' => $pagination,'fsDiskUsage' => $fsDiskUsage)
+            array(
+                'pagination' => $pagination,
+                'fsDiskUsage' => $fsDiskUsage,
+                'fsDiskUsageEnabled' => $fsDiskUsageEnabled
+            )
         );
     }
     
@@ -1892,6 +1863,36 @@ EOF;
                 'required' => false,
                 'attr' => array('class' => 'form-control'),
                 'label' => $t->trans('Mailer host', array(), 'BinovoElkarBackup')
+            ),
+            'mailer_port' => array(
+                'entry_type' => IntegerType::class,
+                'required' => false,
+                'attr' => array('class' => 'form-control'),
+                'label' => $t->trans('Mailer port', array(), 'BinovoElkarBackup')
+            ),
+            'mailer_encryption' => array(
+                'entry_type' => ChoiceType::class,
+                'required' => false,
+                'attr' => array('class' => 'form-control'),
+                'placeholder' => $t->trans('None', array(), 'BinovoElkarBackup'),
+                'choices' => array(
+                    'SSL' => 'ssl',
+                    'STARTTLS' => 'tls'
+                ),
+                'label' => $t->trans('Mailer encryption', array(), 'BinovoElkarBackup')
+            ),
+            'mailer_authmode' => array(
+                'entry_type' => ChoiceType::class,
+                'required' => false,
+                'attr' => array('class' => 'form-control'),
+                'placeholder' => $t->trans('Automatic', array(), 'BinovoElkarBackup'),
+                'choices' => array(
+                    'plain' => 'plain',
+                    'login' => 'login',
+                    'cram-md5' => 'cram-md5',
+                    'ntlm' => 'ntlm'
+                ),
+                'label' => $t->trans('Mailer authentication mode', array(), 'BinovoElkarBackup')
             ),
             'mailer_user' => array(
                 'entry_type' => TextType::class,
@@ -2772,5 +2773,61 @@ EOF;
         }
         
         return $jobLocations;
+    }
+
+    /**
+     * sortBackupDirContent
+     *
+     * Sorts the content of a backup directory according to the following rules:
+     * 1. Special entries "." and ".." always come first, in that order.
+     * 2. Other entries are sorted by PERIOD alphabetically.
+     * 3. If PERIOD is the same, sort by N numerically.
+     *
+     * @param  mixed $dirContent
+     * @return void
+     */
+    public function sortBackupDirContent(&$dirContent) {
+        usort($dirContent[0], function ($a, $b) {
+
+            $nameA = $a[0];
+            $nameB = $b[0];
+
+            // Special entries that must remain on top in fixed order.
+            $special = ['.', '..'];
+
+            $aIsSpecial = in_array($nameA, $special, true);
+            $bIsSpecial = in_array($nameB, $special, true);
+
+            // If both are special, preserve order "." then ".."
+            if ($aIsSpecial && $bIsSpecial) {
+                return array_search($nameA, $special, true) <=> array_search($nameB, $special, true);
+            }
+
+            // Special entries always before normal ones
+            if ($aIsSpecial) return -1;
+            if ($bIsSpecial) return 1;
+
+            // Now handle normal PERIOD.N entries
+            // Split on ".", but without using regex
+            $partsA = explode('.', $nameA, 2);
+            $partsB = explode('.', $nameB, 2);
+
+            // Period part (string before the dot)
+            $defA = $partsA[0];
+            $defB = $partsB[0];
+
+            // Number part (after the dot), cast to int if it exists
+            $numA = isset($partsA[1]) && is_numeric($partsA[1]) ? (int)$partsA[1] : -1;
+            $numB = isset($partsB[1]) && is_numeric($partsB[1]) ? (int)$partsB[1] : -1;
+
+            // Sort by Period alphabetically
+            $defCompare = strcmp($defA, $defB);
+            if ($defCompare !== 0) {
+                return $defCompare;
+            }
+
+            // Same Period, then sort the number numerically
+            return $numA <=> $numB;
+        });
     }
 }

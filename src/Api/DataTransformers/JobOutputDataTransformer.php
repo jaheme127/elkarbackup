@@ -43,6 +43,7 @@ class JobOutputDataTransformer implements DataTransformerInterface
         $output->setId($data->getId());
         $output->setName($data->getName());
         $output->setDescription($data->getDescription());
+        $output->setDiskUsage((int) $data->getDiskUsage());
         $output->setClient($data->getClient()->getId());
         $output->setIsActive($data->getIsActive());
         $output->setNotificationsEmail($data->getNotificationsEmail());
@@ -57,6 +58,7 @@ class JobOutputDataTransformer implements DataTransformerInterface
         $output->setUseLocalPermissions($data->getUseLocalPermissions());
         $output->setToken($data->getToken());
         $output->setBackupLocation($data->getBackupLocation()->getId());
+        $output->setLastResult($data->getLastResult());
         return $output;
     }
 }

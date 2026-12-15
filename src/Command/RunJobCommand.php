@@ -4,12 +4,25 @@ namespace App\Command;
 use Assetic\Exception\Exception;
 use App\Entity\Job;
 use App\Lib\LoggingCommand;
+use App\Service\RsnapshotConfigService;
+use Symfony\Bridge\Monolog\Logger;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 class RunJobCommand extends LoggingCommand
 {
+    private $configService;
+
+    public function __construct(
+        Logger $logger,
+        ContainerInterface $container,
+        RsnapshotConfigService $configService
+    ) {
+        $this->configService = $configService;
+        parent::__construct($logger, $container);
+    }
     
     protected function configure()
     {
@@ -69,55 +82,18 @@ class RunJobCommand extends LoggingCommand
     {
         $container = $this->getContainer();
         
-        $backupDir  = $job->getBackupLocation()->getEffectiveDir();
         $rsnapshot  = $container->getParameter('rsnapshot');
         $logDir     = $container->get('kernel')->getLogDir();
         $tmpDir     = $container->getParameter('tmp_dir');
-        $engine     = $container->get('templating');
+        $engine     = $container->get('twig');
         $idClient   = $job->getClient()->getId();
-        $client     = $job->getClient();
         $idJob      = $job->getId();
-        $url        = $job->getUrl();
-        $retains    = $job->getPolicy()->getRetains();
-        $includes   = array();
-        $include    = $job->getInclude();
-        if ($include) {
-            $includes = explode("\n", $include);
-            foreach($includes as &$theInclude) {
-                $theInclude = str_replace('\ ', '?', trim($theInclude));
-            }
-        }
-        $excludes = array();
-        $exclude = $job->getExclude();
-        if ($exclude) {
-            $excludes = explode("\n", $exclude);
-            foreach($excludes as &$theExclude) {
-                $theExclude = str_replace('\ ', '?', trim($theExclude));
-            }
-        }
-        $syncFirst = (int)$job->getPolicy()->getSyncFirst();
+        $duEnabled  = filter_var($container->getParameter('diskUsage_enabled'), FILTER_VALIDATE_BOOLEAN);
         $context = array('link' => $this->generateJobRoute($idJob, $idClient));
         
         $content = $engine->render(
             'default/rsnapshotconfig.txt.twig',
-            array('cmdPreExec'          => '',
-                'cmdPostExec'         => '',
-                'excludes'            => $excludes,
-                'idClient'            => sprintf('%04d', $idClient),
-                'idJob'               => sprintf('%04d', $idJob),
-                'includes'            => $includes,
-                'backupDir'           => $backupDir,
-                'retains'             => $retains,
-                'tmp'                 => $tmpDir,
-                'snapshotRoot'        => $job->getSnapshotRoot(),
-                'syncFirst'           => $syncFirst,
-                'url'                 => $url,
-                'useLocalPermissions' => $job->getUseLocalPermissions(),
-                'sshArgs'             => $client->getSshArgs(),
-                'rsyncShortArgs'      => $client->getRsyncShortArgs(),
-                'rsyncLongArgs'       => $client->getRsyncLongArgs(),
-                'logDir'              => $logDir
-            )
+            $this->configService->getTemplateParameters($job, $tmpDir, $logDir)
         );
         $confFileName = sprintf("%s/rsnapshot.%s_%s.cfg", $tmpDir, $idClient, $idJob);
         
@@ -236,14 +212,9 @@ class RunJobCommand extends LoggingCommand
             $data['ELKARBACKUP_JOB_RUN_SIZE']      = $job_run_size;
             $data['ELKARBACKUP_JOB_STARTTIME']     = $job_starttime;
             $data['ELKARBACKUP_JOB_ENDTIME']       = $job_endtime;
-            
-            // Renew the DB connection
-            $em = $this->getContainer()->get('doctrine')->getManager();
-            if ($em->getConnection()->ping() === false) {
-                $em->getConnection()->close();
-                $em->getConnection()->connect();
-            }
-            
+
+            $this->renew_db_connection();
+
             $queue = $container
             ->get('doctrine')
             ->getRepository('App:Queue')
@@ -272,12 +243,22 @@ class RunJobCommand extends LoggingCommand
         
         
         /* setDiskUsage()*/
-        $this->info('Client "%clientid%", Job "%jobid%" du begin.', array('%clientid%' => $job->getClient()->getId(), '%jobid%' => $job->getId()), $context);
-        $du = (int)shell_exec(sprintf("du -ks '%s' | sed 's/\t.*//'", $job->getSnapshotRoot()));
-        $job->setDiskUsage($du);
-        $this->info('Client "%clientid%", Job "%jobid%" du end.', array('%clientid%' => $job->getClient()->getId(), '%jobid%' => $job->getId()), $context);
-        
-        return $ok;
+        if ($duEnabled){
+            $this->info('Client "%clientid%", Job "%jobid%" du begin.', array('%clientid%' => $job->getClient()->getId(), '%jobid%' => $job->getId()), $context);
+            // if diskus is installed, use that as it is so much faster than plain du
+            if (trim(shell_exec('command -v diskus'))) {
+                $du = (int)shell_exec(sprintf("diskus '%s' | awk -F '[() ]' '{print $0 / 1024}'", $job->getSnapshotRoot()));
+            } else {
+                $du = (int)shell_exec(sprintf("du -ks '%s' | sed 's/\t.*//'", $job->getSnapshotRoot()));
+            }
+            $this->renew_db_connection();
+            $job->setDiskUsage($du);
+            $this->info('Client "%clientid%", Job "%jobid%" du end.', array('%clientid%' => $job->getClient()->getId(), '%jobid%' => $job->getId()), $context);
+            return $ok;
+        } else {
+            $this->info('Client "%clientid%", Job "%jobid%" du skipped.', array('%clientid%' => $job->getClient()->getId(), '%jobid%' => $job->getId()), $context);
+            return $ok;
+        }
     }
     
     protected function captureErrorFromLogfile($logfile){
@@ -359,4 +340,18 @@ class RunJobCommand extends LoggingCommand
         return $runnableRetains;
     }
 
+    /*
+     * Renew the database connection
+     * If the connection is not alive, close and reconnect
+     * Prevents a server gone away message after long jobs
+     */
+    protected function renew_db_connection()
+    {
+        // Renew the DB connection
+        $em = $this->getContainer()->get('doctrine')->getManager();
+        if ($em->getConnection()->ping() === false) {
+            $em->getConnection()->close();
+            $em->getConnection()->connect();
+        }
+    }
 }

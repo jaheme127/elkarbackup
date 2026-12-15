@@ -1,13 +1,15 @@
 # Elkarbackup
 
-[![Test](https://github.com/elkarbackup/elkarbackup/actions/workflows/run-tests.yml/badge.svg)](https://github.com/elkarbackup/elkarbackup/actions/workflows/run-tests.yml)
+[![Tests](https://github.com/elkarbackup/elkarbackup/actions/workflows/run-tests.yml/badge.svg)](https://github.com/elkarbackup/elkarbackup/actions/workflows/run-tests.yml)
+[![end2end Tests](https://github.com/elkarbackup/elkarbackup/actions/workflows/run-end2end-tests.yml/badge.svg)](https://github.com/elkarbackup/elkarbackup/actions/workflows/run-end2end-tests.yml)
 [![Docker images](https://github.com/elkarbackup/elkarbackup/actions/workflows/publish-docker-images.yml/badge.svg)](https://github.com/elkarbackup/elkarbackup/actions/workflows/publish-docker-images.yml)
+[![Debian packages](https://github.com/elkarbackup/elkarbackup/actions/workflows/publish-deb-package.yml/badge.svg)](https://github.com/elkarbackup/elkarbackup/actions/workflows/publish-deb-package.yml)
 
 ## What is it?
 ElkarBackup is a free open-source backup solution based on RSync/RSnapshot
 
-<img src="http://elkarbackup.org/images/screenshots/eb-login.png" />
-<img src="http://elkarbackup.org/images/screenshots/eb-jobs.png" />
+<img src="https://www.elkarbackup.org/img/portfolio/1b.png" alt="Login form screenshot"/>
+<img src="https://www.elkarbackup.org/img/portfolio/2b.png" alt="Jobs overview screenshot" />
 
 ## Features
 - Centralized backups

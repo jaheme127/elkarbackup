@@ -10,6 +10,9 @@ parameters:
     mailer_host: localhost
     mailer_user: null
     mailer_password: null
+    mailer_port: null
+    mailer_encryption: null
+    mailer_authmode: null
     locale: en
     secret: ThisTokenIsNotSoSecretChangeItElkarbackup
     database_path: null
@@ -26,3 +29,5 @@ parameters:
     home: /var/lib/elkarbackup
     max_parallel_jobs: 1
     post_on_pre_fail: true
+    diskUsage_enabled: true
+    app.version: 'v2.4.0'

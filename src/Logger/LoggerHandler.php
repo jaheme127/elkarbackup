@@ -24,9 +24,9 @@ class LoggerHandler extends AbstractProcessingHandler implements ContainerAwareI
     private $container;
     private $em;
     private $messages;
-    private $isRecordingMessage;
+    private $isRecordingMessages;
 
-    public function __construct($level = Logger::DEBUG, $bubble = true, EntityManagerInterface $em)
+    public function __construct(EntityManagerInterface $em, $level = Logger::DEBUG, $bubble = true)
     {
         parent::__construct($level, $bubble);
         $this->em = $em;
@@ -37,7 +37,7 @@ class LoggerHandler extends AbstractProcessingHandler implements ContainerAwareI
     /**
      * {@inheritdoc}
      */
-    protected function write(array $record)
+    protected function write(array $record): void
     {
         $logRecord = new LogRecord($record['channel'],
                                    $record['datetime'],
