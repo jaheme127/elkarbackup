@@ -128,8 +128,8 @@ The following environment variables are also honored for configuring your ElkarB
 | SYMFONY__MAILER__HOST       | localhost     | host                                                         |
 | SYMFONY__MAILER__PORT       | (empty)       | port; empty means 465 for `ssl`, otherwise 25                |
 | SYMFONY__MAILER__ENCRYPTION | (empty)       | `ssl`, `tls` (STARTTLS) or empty for none                    |
-| SYMFONY__MAILER__AUTHMODE   | login         | `plain`, `login`, `cram-md5`, `ntlm` or empty for automatic  |
-| SYMFONY__MAILER__USER       | null          | user                                                         |
+| SYMFONY__MAILER__AUTHMODE   | (empty)       | `plain`, `login`, `cram-md5`, `ntlm` or empty for automatic  |
+| SYMFONY__MAILER__USER       | null          | user; `null` or empty means no authentication                |
 | SYMFONY__MAILER__PASSWORD   | null          | password                                                     |
 | SYMFONY__MAILER__FROM       | null          | from address                                                 |
 

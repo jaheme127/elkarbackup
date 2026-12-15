@@ -17,10 +17,10 @@ export SYMFONY__MAILER__HOST=${SYMFONY__MAILER__HOST:=localhost}
 export SYMFONY__MAILER__USER=${SYMFONY__MAILER__USER:=null}
 export SYMFONY__MAILER__PASSWORD=${SYMFONY__MAILER__PASSWORD:=null}
 export SYMFONY__MAILER__FROM=${SYMFONY__MAILER__FROM}
-# Set but empty means automatic auth mode selection, hence "=" instead of ":="
-export SYMFONY__MAILER__AUTHMODE=${SYMFONY__MAILER__AUTHMODE=login}
-# Empty port/encryption become null via env(nullable:) in parameters.yaml:
-# port then follows the encryption (465 for ssl, else 25), encryption is off.
+# Empty values become null via env(nullable:) in parameters.yaml: auth mode is
+# then picked from what the server offers, port follows the encryption (465 for
+# ssl, else 25), encryption is off.
+export SYMFONY__MAILER__AUTHMODE=${SYMFONY__MAILER__AUTHMODE:=}
 export SYMFONY__MAILER__PORT=${SYMFONY__MAILER__PORT:=}
 export SYMFONY__MAILER__ENCRYPTION=${SYMFONY__MAILER__ENCRYPTION:=}
 
