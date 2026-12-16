@@ -26,7 +26,8 @@ class JobMother
             "postScripts" => "JobOutput/postScripts",
             "preScripts" => "JobOutput/preScripts",
             "token" => "JobOutput/token",
-            "useLocalPermissions" => "JobOutput/useLocalPermissions"
+            "useLocalPermissions" => "JobOutput/useLocalPermissions",
+            "lastResult" => "JobOutput/lastResult"
         ],
         "@type" => "Job"
     ];
@@ -52,13 +53,14 @@ class JobMother
             'postScripts' => [],
             'preScripts' => [],
             'token' => null,
-            'useLocalPermissions' => true
+            'useLocalPermissions' => true,
+            'lastResult' => null
         ];
         $response = new RequestObject(self::JOB_CONTEXT, $data);
         return $response;
     }
 
-    private function createJobName(): string
+    private static function createJobName(): string
     {
         $time = new \DateTime();
         $jobName = 'job_'.$time->getTimestamp().'_'.rand(1000, 9999);
@@ -121,7 +123,8 @@ class JobMother
             'postScripts' => $postScripts,
             'preScripts' => $preScripts,
             'token' => $token,
-            'useLocalPermissions' => $localPermissions
+            'useLocalPermissions' => $localPermissions,
+            'lastResult' => null
         ];
         $response = new RequestObject(self::JOB_CONTEXT, $data);
         return $response;
@@ -149,7 +152,7 @@ class JobMother
     {
         $response = self::base();
         $data = $response->getData();
-        $data['minNotificationLevel'] = rand(0,199);
+        $data['minNotificationLevel'] = rand(1,199);
         $response->setData($data);
         return $response;
     }

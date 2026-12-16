@@ -2,7 +2,9 @@
 ## Bootstrap & Build elkarbackup
 ##
 
-FROM php:7.3-cli-alpine
+FROM php:8.3-cli-alpine
+
+WORKDIR /app/elkarbackup
 
 RUN apk add --no-cache \
       git \
@@ -10,7 +12,6 @@ RUN apk add --no-cache \
       grep \
       mysql-client \
       acl \
-      rsnapshot \
     && docker-php-ext-install \
       pdo_mysql \
       pcntl
@@ -26,39 +27,49 @@ RUN mkdir -p -m 777 \
 # Download and install composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
+# Set environment variable to allow Composer to run as root (inside Docker)
+ENV COMPOSER_ALLOW_SUPERUSER=1
 
-ENV DOCKERDIR=./docker/
+ENV DOCKERDIR=./docker
+
+## Composer install
+COPY composer.json composer.lock symfony.lock ./
+
+COPY config/parameters.yaml.dist /app/elkarbackup/config/parameters.yaml.dist
+COPY $DOCKERDIR/parameters.yaml.docker /app/elkarbackup/config/parameters.yaml
+RUN set -ex && \
+      cd /app/elkarbackup && \
+      mkdir -p public/css public/fonts public/js public/js/bootstrap public/js/moment public/js/jquery && \
+      composer install --no-interaction
+
+## Composer install
+COPY composer.json composer.lock symfony.lock ./
+COPY config/parameters.yaml.dist config/
+RUN set -ex && \
+      cd /app/elkarbackup && \
+      mkdir -p public/css public/fonts public/js public/js/bootstrap public/js/moment public/js/jquery && \
+      composer install --no-interaction
 
 ## Copy Elkarbackup from this repo
 COPY . /app/elkarbackup
 RUN set -ex; \
       cd /app/elkarbackup; \
       mkdir -p var/cache var/sessions var/log; \
-      # Remove leftover parameters file
-      rm -f config/parameters.yaml \
       # This doctrine migration file was provoking an error as it was trying to
       # copy a file to a hardcoded path it does not exist in this docker image.
       # We can disable it without negative consequences
       rm migrations/Version20130306101349.php;
 
-## Custom composer.json (database not required)
-COPY $DOCKERDIR/composer.json.docker /app/elkarbackup/composer.json
-
 ## Custom parameters.yml template with envars
 COPY $DOCKERDIR/parameters.yaml.docker /app/elkarbackup/config/parameters.yaml.dist
 
 ## Custom monolog.yaml (to log to stderr)
-COPY $DOCKERDIR/monolog.yaml.docker /app/elkarbackup/config/packages/dev/monolog.yaml
+COPY $DOCKERDIR/monolog.yaml.docker /app/elkarbackup/config/packages/prod/monolog.yaml
 
 ## Disable "Manage parameters" menu item
-COPY $DOCKERDIR/src/Builder.php /app/elkarbackup/src/Menu/Builder.php
-
-ENV COMPOSER_ALLOW_SUPERUSER=1
-
-## Composer install
-RUN set -ex; \
-      cd /app/elkarbackup; \
-      composer install
+RUN sed -i \
+      "/array([[:space:]]*'label'[[:space:]]*=>[[:space:]]*\$t->trans('Manage parameters'/,/),/d" \
+      /app/elkarbackup/src/Menu/Builder.php
 
 
 ##
@@ -66,27 +77,46 @@ RUN set -ex; \
 ##
 
 
-FROM php:7.3-apache-buster
+FROM php:8.3-apache-bookworm
 RUN apt-get update && apt-get install -y \
       default-mysql-client \
       acl \
-      rsnapshot \
       sudo \
       git \
       zip \
-      libssl-dev \
       openssl \
+      rsync \
+      perl \
+      libconfig-inifiles-perl \
+      liblchown-perl \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-install \
       pdo_mysql \
       pcntl
 
+# Download and install diskus
+RUN curl -sL -o diskus.deb \
+    https://github.com/sharkdp/diskus/releases/download/v0.8.0/diskus_0.8.0_$(dpkg --print-architecture).deb && \
+    dpkg -i diskus.deb && \
+    rm -f diskus.deb
+
+# Install rsnapshot from source (not available in bullseye repos)
+RUN apt-get update && apt-get install -y autoconf automake \
+    && cd /tmp \
+    && git clone https://github.com/rsnapshot/rsnapshot.git \
+    && cd rsnapshot \
+    && ./autogen.sh \
+    && ./configure --sysconfdir=/etc \
+    && make install \
+    && rm -rf /tmp/rsnapshot \
+    && apt-get purge -y autoconf automake \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+
 # Download and install composer
-COPY --from=composer:2.1 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-COPY --from=0 /app /app
-
-ENV PHP_MEMORY_LIMIT=512M
+ENV COMPOSER_ALLOW_SUPERUSER=1
 ENV DOCKERDIR=./docker/
 
 # Apache configuration
@@ -105,7 +135,7 @@ RUN echo "elkarbackup ALL = NOPASSWD: ELKARBACKUP_SCRIPTS" >> /etc/sudoers.d/elk
 RUN echo "    IdentityFile /app/.ssh/id_rsa" >> /etc/ssh/ssh_config
 
 # Console commands log output
-RUN ln -sf /proc/1/fd/1 /var/log/output.log
+RUN ln -sf /dev/stdout /var/log/output.log
 
 ## Set timezone
 RUN ln -snf /usr/share/zoneinfo/Europe/Paris /etc/localtime && echo "Europe/Paris" > /etc/timezone
@@ -113,6 +143,11 @@ RUN printf '[PHP]\ndate.timezone = "Europe/Paris"\n' > /usr/local/etc/php/conf.d
 
 COPY $DOCKERDIR/entrypoint.sh /
 COPY $DOCKERDIR/envars.sh /
+
+WORKDIR /app/elkarbackup
+
+COPY --from=0 /app /app
+
 RUN chmod u+x /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]
 CMD []
@@ -120,7 +155,10 @@ CMD []
 VOLUME /app/backups
 EXPOSE 80
 
-LABEL maintainer="Xabi Ezpeleta <xezpeleta@gmail.com>"
-LABEL org.opencontainers.image.source=https://github.com/elkarbackup/elkarbackup
-LABEL org.opencontainers.image.url=https://github.com/elkarbackup/elkarbackup/blob/master/docker/README.md
-LABEL org.opencontainers.image.documentation=https://github.com/elkarbackup/elkarbackup/blob/master/docker/README.md
+LABEL org.opencontainers.image.description="Open source backup solution for your network"
+LABEL org.opencontainers.image.documentation="https://github.com/elkarbackup/elkarbackup/blob/master/docker/README.md"
+LABEL org.opencontainers.image.licenses="BSD-3-Clause"
+LABEL org.opencontainers.image.source="https://github.com/elkarbackup/elkarbackup"
+LABEL org.opencontainers.image.title="ElkarBackup"
+LABEL org.opencontainers.image.url="https://github.com/elkarbackup/elkarbackup/blob/master/docker/README.md"
+LABEL org.opencontainers.image.vendor="ElkarBackup Project"

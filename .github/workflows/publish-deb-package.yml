@@ -1,23 +1,26 @@
+name: Build and publish Debian package
 on:
   push:
     tags:
-      - '*'
-
-name: Build and publish Debian package
+      - "v*"
 
 jobs:
-  build:
+  deb:
     name: Build and publish Debian package
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
+
       - name: Build Debian package
-        run: |
-                docker run --rm -v ${{ github.workspace }}:/data/elkarbackup -v ${{ github.workspace }}:/export elkarbackup/debpkg
-      - name: Upload Debian package
-        uses: alexellis/upload-assets@0.2.2
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+        run: ./docker/debpkg/run.sh
+
+      - name: Attach Debian package to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          asset_paths: '["./build/*"]'
+          fail_on_unmatched_files: true
+          files: ./docker/debpkg/build/*
+          generate_release_notes: true
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          draft: false

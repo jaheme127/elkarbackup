@@ -6,6 +6,7 @@ namespace App\Api\Dto;
 class ClientOutput
 {
     private $description;
+    private $diskUsage = 0;
     private $id;
     private $isActive = true;
     private $maxParallelJobs = 1;
@@ -18,6 +19,7 @@ class ClientOutput
     private $rsyncShortArgs;
     private $sshArgs;
     private $url;
+    private $state;
 
     /**
      * @return string
@@ -28,7 +30,15 @@ class ClientOutput
     }
 
     /**
-     * @return integer
+     * @return int
+     */
+    public function getDiskUsage()
+    {
+        return $this->diskUsage;
+    }
+
+    /**
+     * @return int
      */
     public function getId()
     {
@@ -36,7 +46,7 @@ class ClientOutput
     }
 
     /**
-     * @return boolean
+     * @return bool
      */
     public function getIsActive()
     {
@@ -44,7 +54,7 @@ class ClientOutput
     }
 
     /**
-     * @return integer
+     * @return int
      */
     public function getMaxParallelJobs()
     {
@@ -59,7 +69,7 @@ class ClientOutput
     }
 
     /**
-     * @return integer
+     * @return int
      */
     public function getOwner()
     {
@@ -85,7 +95,7 @@ class ClientOutput
     /**
      * Quota given in MiB
      * 
-     * @return integer
+     * @return int
      */
     public function getQuota()
     {
@@ -125,6 +135,14 @@ class ClientOutput
     }
 
     /**
+     * @return string
+     */
+    public function getState()
+    {
+        return $this->state;
+    }
+
+    /**
      * @param string $description
      */
     public function setDescription($description)
@@ -133,7 +151,15 @@ class ClientOutput
     }
 
     /**
-     * @param integer $id
+     * @param int $diskUsage
+     */
+    public function setDiskUsage($diskUsage)
+    {
+        $this->diskUsage = $diskUsage;
+    }
+
+    /**
+     * @param int $id
      */
     public function setId($id)
     {
@@ -141,7 +167,7 @@ class ClientOutput
     }
 
     /**
-     * @param boolean $isActive
+     * @param bool $isActive
      */
     public function setIsActive($isActive)
     {
@@ -149,7 +175,7 @@ class ClientOutput
     }
 
     /**
-     * @param integer $maxParallelJobs
+     * @param int $maxParallelJobs
      */
     public function setMaxParallelJobs($maxParallelJobs)
     {
@@ -165,7 +191,7 @@ class ClientOutput
     }
 
     /**
-     * @param integer $owner
+     * @param int $owner
      */
     public function setOwner($owner)
     {
@@ -189,7 +215,7 @@ class ClientOutput
     }
 
     /**
-     * @param integer $quota
+     * @param int $quota
      */
     public function setQuota($quota)
     {
@@ -226,5 +252,13 @@ class ClientOutput
     public function setUrl($url)
     {
         $this->url = $url;
+    }
+
+    /**
+     * @return string
+     */
+    public function setState($state)
+    {
+        $this->state = $state;
     }
 }
