@@ -1889,8 +1889,7 @@ EOF;
                 'choices' => array(
                     'plain' => 'plain',
                     'login' => 'login',
-                    'cram-md5' => 'cram-md5',
-                    'ntlm' => 'ntlm'
+                    'cram-md5' => 'cram-md5'
                 ),
                 'label' => $t->trans('Mailer authentication mode', array(), 'BinovoElkarBackup')
             ),

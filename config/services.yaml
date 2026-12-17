@@ -74,6 +74,22 @@ services:
         #arguments: ["@knp_menu.factory", "@doctrine.orm.entity_manager", "@security.authorization_checker", "@translator.data_collector"]
         tags:
             - { name: knp_menu.menu_builder, method: mainMenu, alias: main }
+    App\Mailer\TransportFactory:
+        arguments:
+            $transport: '%mailer_transport%'
+            $host: '%mailer_host%'
+            $port: '%mailer_port%'
+            $encryption: '%mailer_encryption%'
+            $user: '%mailer_user%'
+            $password: '%mailer_password%'
+            $authMode: '%mailer_authmode%'
+    Symfony\Component\Mailer\Transport\TransportInterface:
+        factory: ['@App\Mailer\TransportFactory', 'create']
+    # Public: TickCommand fetches it from the container. Sends synchronously (no messenger).
+    Symfony\Component\Mailer\MailerInterface:
+        class: Symfony\Component\Mailer\Mailer
+        arguments: ['@Symfony\Component\Mailer\Transport\TransportInterface']
+        public: true
     Symfony\Component\HttpKernel\CacheClearer\ChainCacheClearer:
     Doctrine\Migrations\Version\DbalMigrationFactory: ~
     App\Migrations\MigrationFactoryDecorator:
