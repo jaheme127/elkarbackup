@@ -16,7 +16,7 @@ parameters:
     backup_dir: '%env(SYMFONY__EB__BACKUP__DIR)%'
     public_key: '%env(SYMFONY__EB__PUBLIC__KEY)%'
     tmp_dir: '%env(SYMFONY__EB__TMP__DIR)%'
-    rsnapshot: /usr/local/bin/rsnapshot
+    rsnapshot: /usr/bin/rsnapshot
     url_prefix: '%env(SYMFONY__EB__URL__PREFIX)%'
     home: /app/elkarbackup
     max_parallel_jobs: '%env(SYMFONY__EB__MAX__PARALLEL__JOBS)%'
