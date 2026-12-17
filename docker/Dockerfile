@@ -78,6 +78,9 @@ RUN sed -i \
 
 
 FROM php:8.3-apache-bookworm
+# rsnapshot is Debian's 1.4.x, the same as deb installs get. From 1.5.0 on,
+# rotating a level whose lower level is not full yet (e.g. Yearly before
+# Monthly.11 exists) fails the job instead of being skipped.
 RUN apt-get update && apt-get install -y \
       default-mysql-client \
       acl \
@@ -86,6 +89,7 @@ RUN apt-get update && apt-get install -y \
       zip \
       openssl \
       rsync \
+      rsnapshot \
       perl \
       libconfig-inifiles-perl \
       liblchown-perl \
@@ -99,19 +103,6 @@ RUN curl -sL -o diskus.deb \
     https://github.com/sharkdp/diskus/releases/download/v0.8.0/diskus_0.8.0_$(dpkg --print-architecture).deb && \
     dpkg -i diskus.deb && \
     rm -f diskus.deb
-
-# Install rsnapshot from source (not available in bullseye repos)
-RUN apt-get update && apt-get install -y autoconf automake \
-    && cd /tmp \
-    && git clone https://github.com/rsnapshot/rsnapshot.git \
-    && cd rsnapshot \
-    && ./autogen.sh \
-    && ./configure --sysconfdir=/etc \
-    && make install \
-    && rm -rf /tmp/rsnapshot \
-    && apt-get purge -y autoconf automake \
-    && apt-get autoremove -y \
-    && rm -rf /var/lib/apt/lists/*
 
 # Download and install composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
