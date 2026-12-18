@@ -83,13 +83,18 @@ services:
             $user: '%mailer_user%'
             $password: '%mailer_password%'
             $authMode: '%mailer_authmode%'
+    # Not shared: each get() opens its own SMTP connection, closed again when the
+    # mailer is released. TickCommand forks children that exit through PHP shutdown;
+    # a connection they inherit gets its QUIT from them, and the next mail on it fails.
     Symfony\Component\Mailer\Transport\TransportInterface:
         factory: ['@App\Mailer\TransportFactory', 'create']
+        shared: false
     # Public: TickCommand fetches it from the container. Sends synchronously (no messenger).
     Symfony\Component\Mailer\MailerInterface:
         class: Symfony\Component\Mailer\Mailer
         arguments: ['@Symfony\Component\Mailer\Transport\TransportInterface']
         public: true
+        shared: false
     Symfony\Component\HttpKernel\CacheClearer\ChainCacheClearer:
     Doctrine\Migrations\Version\DbalMigrationFactory: ~
     App\Migrations\MigrationFactoryDecorator:
